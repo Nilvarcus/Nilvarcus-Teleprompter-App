@@ -1,0 +1,17 @@
+node_modules/
+dist/
+dist-portable/
+*.zip
+*.txt
+.system_generated/
+.gemini/
+.agent/
+.agents/
+.git/
+package-lock.json
+build-log-utf8.txt
+build-log.txt
+icon.ico
+dist-portable/
+dist/
+Nilvarcus-Teleprompter-v1.0.zip

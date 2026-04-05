@@ -1,0 +1,19 @@
+{
+  "name": "nilvarcus-teleprompter",
+  "version": "1.0.0",
+  "author": "Nilvarcus",
+  "main": "main.js",
+  "scripts": {
+    "package": "electron-builder build --win portable --config.asar=true"
+  },
+  "build": {
+    "appId": "com.nilvarcus.teleprompter",
+    "win": {
+      "target": "portable"
+    }
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^24.13.3"
+  }
+}
