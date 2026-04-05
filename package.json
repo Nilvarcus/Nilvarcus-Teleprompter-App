@@ -2,7 +2,7 @@
   "name": "nilvarcus-teleprompter",
   "version": "1.0.0",
   "author": "Nilvarcus",
-  "main": "main.js",
+  "main": "src/main.js",
   "scripts": {
     "package": "electron-builder build --win portable --config.asar=true"
   },
