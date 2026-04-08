@@ -14,6 +14,7 @@ const charCount    = document.getElementById('char-count');
 const filterToggle = document.getElementById('filter-toggle');
 const blankToggle  = document.getElementById('blank-toggle');
 const startBtn     = document.getElementById('start-btn');
+const clearBtn     = document.getElementById('clear-btn');
 
 // Prompter screen
 const backBtn      = document.getElementById('back-btn');
@@ -136,6 +137,12 @@ function parsePlainScript(rawText, filterBrackets, skipBlanks) {
   for (const raw of rawLines) {
     const trimmed = raw.trim();
 
+    if (/^#{1,6}\s/.test(trimmed)) {
+      const headerText = trimmed.replace(/^#{1,6}\s+/, '').trim();
+      result.push({ type: 'header', text: headerText });
+      continue;
+    }
+
     if (skipBlanks && trimmed === '') continue;
     if (filterBrackets && /^\[.*\]\s*$/.test(trimmed)) continue;
     if (filterBrackets && /^\(.*\)\s*$/.test(trimmed)) continue;
@@ -165,8 +172,15 @@ scriptInput.addEventListener('input', () => {
     : len === 1 ? '1 character'
     : `${len.toLocaleString()} characters`;
 
-  // Enable start button only when there's content
-  startBtn.disabled = scriptInput.value.trim().length === 0;
+  // Enable buttons only when there's content
+  const isEmpty = scriptInput.value.trim().length === 0;
+  startBtn.disabled = isEmpty;
+  clearBtn.disabled = isEmpty;
+});
+
+clearBtn.addEventListener('click', () => {
+  scriptInput.value = '';
+  scriptInput.dispatchEvent(new Event('input'));
 });
 
 startBtn.addEventListener('click', () => {

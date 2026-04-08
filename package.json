@@ -4,12 +4,16 @@
   "author": "Nilvarcus",
   "main": "src/main.js",
   "scripts": {
-    "package": "electron-builder build --win portable --config.asar=true"
+    "start": "electron .",
+    "package": "electron-builder build --win --config.asar=true"
   },
   "build": {
     "appId": "com.nilvarcus.teleprompter",
     "win": {
-      "target": "portable"
+      "target": [
+        "nsis",
+        "portable"
+      ]
     }
   },
   "devDependencies": {
