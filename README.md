@@ -28,6 +28,31 @@ All controls are clustered in the **Bottom-Left Corner**, keeping your main visu
 
 ---
 
+## 🎙️ Prosumer Features (v2.0)
+
+### 1. Acoustic Auto-Pause (Voice Noise Gate)
+Enable **Voice Auto-Pause** to let the app listen to your microphone locally.
+- **Natural Halts**: The timer automatically pauses when you stop speaking to take a breath or a sip of water.
+- **Smart Resumption**: Begins counting down again the exact moment you start speaking.
+- **Skip on 5s Silence**: If you let the prompter hang in complete silence for 5 seconds, it will automatically fast-forward to the next line.
+
+### 2. Flub & Reset Hotkey
+Stumbled on a line? Press `Backspace` to instantly reset. The window will flash a subtle red, and the text will "snap" backward one phrase, giving you a clean retake. When in auto mode, this completely resets the current timer.
+
+### 3. Rhythmic Line Breaking
+The app automatically detects grammatical pauses (`,` `.` `?` `!` `—`) and forces the text to advance in natural, conversational breath-groups instead of awkwardly wrapping mid-sentence.
+
+### 4. True Blackout Focus Mask
+A specialized CSS gradient mask heavily dims previous and next lines as they move away from the center. This effectively forces your eyes to focus completely on the current reading phrase without drawing distracting borders.
+
+### 5. Subliminal Phonetic Drops
+Tired of stumbling on difficult words? Write `[Cholmondeley: Chum-lee]` inside your script. The phonetic spelling remains invisible until the line hits the exact center focus zone, where it smoothly fades in directly above the word in a minimalist font.
+
+### 6. Peripheral Pacing Guide
+In addition to the center numeric countdown, a sleek 2-pixel-thick progress line anchors to the absolute bottom of your screen. Focus exclusively on your delivery while checking your remaining time purely through peripheral vision.
+
+---
+
 ## ✂️ Script Formatting (Cyber-Industrial Mode)
 
 While the app supports plain text, it shines with the **Audio/Visual** format:
@@ -57,7 +82,8 @@ It will be centered and huge.
 
 | Key | Action |
 |---|---|
-| **Arrows / PgDn** | Next / Previous Line |
+| **Arrows** | Next / Previous Line |
+| **Backspace** | "Flub" — Instantly jump back one phrase and flash Red |
 | **Space** | Toggle Auto-Scroll (WPM) |
 | **F** | Toggle Fullscreen |
 | **R** | Restart Script |

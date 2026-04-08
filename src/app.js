@@ -13,6 +13,7 @@ const scriptInput  = document.getElementById('script-input');
 const charCount    = document.getElementById('char-count');
 const filterToggle = document.getElementById('filter-toggle');
 const blankToggle  = document.getElementById('blank-toggle');
+const micToggle    = document.getElementById('mic-toggle');
 const startBtn     = document.getElementById('start-btn');
 const clearBtn     = document.getElementById('clear-btn');
 
@@ -44,6 +45,9 @@ const restartBtn   = document.getElementById('restart-btn');
 const autoIndicator  = document.getElementById('auto-indicator');
 const autoRingFill   = document.getElementById('auto-ring-fill');
 const autoTimerEl    = document.getElementById('auto-timer');
+const pacingGuide    = document.getElementById('pacing-guide');
+const pacingFill     = document.getElementById('pacing-fill');
+const micStatusBadge = document.getElementById('mic-status-badge');
 
 const fontSlider     = document.getElementById('font-slider');
 const fontValue      = document.getElementById('font-value');
@@ -56,15 +60,46 @@ let autoProgress = 0;    // 0..1, for ring animation
 let autoRAF      = null;
 let autoStartTime= 0;
 let autoDuration = 0;    // ms per line
+let lastFrameTime= 0;
+
+// Mic logic
+let audioContext   = null;
+let analyser       = null;
+let microphone     = null;
+let audioDataArray = null;
+let isMicListening = false;
+let lastSpokeTime  = 0;
+let micStream      = null;
 
 // ── Script Parsing ──────────────────────────────────
 
-/**
- * Detect whether the script uses the AUDIO/VISUAL section format.
- * Looks for lines that are exactly "**AUDIO**" or "**VISUAL**".
- */
 function hasSectionFormat(rawText) {
   return /^\*\*AUDIO\*\*\s*$/m.test(rawText) || /^\*\*VISUAL\*\*\s*$/m.test(rawText);
+}
+
+function splitIntoPhrases(text) {
+  const parts = text.split(/([,.!?;:]+[\s]+|[\u2014]+\s*|--\s*)/);
+  const result = [];
+  let current = '';
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    if (!part) continue;
+    current += part;
+    if (/([,.!?;:]+[\s]+|[\u2014]+\s*|--\s*)/.test(part)) {
+      result.push(current.trim());
+      current = '';
+    }
+  }
+  if (current.trim()) result.push(current.trim());
+  return result;
+}
+
+function applyPhonetics(text) {
+  // Looks for [Word: phonetic] and wraps it
+  const phoneticRegex = /\[([^:\]]+):\s*([^\]]+)\]/g;
+  return text.replace(phoneticRegex, (match, word, phonetic) => {
+    return `<span class="word-wrapper">${word}<span class="phonetic">${phonetic}</span></span>`;
+  });
 }
 
 /**
@@ -82,11 +117,10 @@ function parseSectionScript(rawText, skipBlanks) {
     const trimmed = raw.trim();
 
     // ── Markdown headers → cut-point markers ──────────────
-    // Always include them regardless of AUDIO/VISUAL position.
     if (/^#{1,6}\s/.test(trimmed)) {
       const headerText = trimmed.replace(/^#{1,6}\s+/, '').trim();
       result.push({ type: 'header', text: headerText });
-      inAudio = false; // reset; AUDIO marker comes after header
+      inAudio = false; 
       continue;
     }
 
@@ -94,33 +128,27 @@ function parseSectionScript(rawText, skipBlanks) {
     if (/^\*\*AUDIO\*\*\s*$/.test(trimmed)) { inAudio = true;  continue; }
     if (/^\*\*VISUAL\*\*\s*$/.test(trimmed)) { inAudio = false; continue; }
 
-    // Skip horizontal rules
     if (/^---+$/.test(trimmed)) continue;
-
-    // Only process lines inside AUDIO blocks
     if (!inAudio) continue;
 
-    // Skip blank lines
     if (trimmed === '') {
       if (!skipBlanks) result.push({ type: 'audio', text: '' });
       continue;
     }
 
-    // Skip bullet point lines (* ...) — all visual directions
     if (/^\*\s/.test(trimmed)) continue;
-
-    // Skip lines that are purely italic stage directions: *(something)*
     if (/^\*\(.*\)\*\s*$/.test(trimmed)) continue;
     if (/^\(.*\)\s*$/.test(trimmed)) continue;
 
-    // Strip inline bold markers: **text** → text
     let clean = trimmed.replace(/\*\*([^*]+)\*\*/g, '$1');
-    // Remove inline parenthetical stage directions: *(Audio Distorts)*
     clean = clean.replace(/\*\([^)]*\)\*/g, '').trim();
 
     if (clean === '') continue;
 
-    result.push({ type: 'audio', text: clean });
+    const phrases = splitIntoPhrases(clean);
+    for (const phrase of phrases) {
+      result.push({ type: 'audio', text: phrase });
+    }
   }
 
   return result;
@@ -144,10 +172,20 @@ function parsePlainScript(rawText, filterBrackets, skipBlanks) {
     }
 
     if (skipBlanks && trimmed === '') continue;
-    if (filterBrackets && /^\[.*\]\s*$/.test(trimmed)) continue;
+    
+    // We don't filter phonetic tags [Word: sound]
+    if (filterBrackets && /^\[.*\]\s*$/.test(trimmed) && trimmed.indexOf(':') === -1) continue;
     if (filterBrackets && /^\(.*\)\s*$/.test(trimmed)) continue;
 
-    result.push({ type: 'audio', text: trimmed === '' ? '' : trimmed });
+    if (trimmed === '') {
+      result.push({ type: 'audio', text: '' });
+      continue;
+    }
+
+    const phrases = splitIntoPhrases(trimmed);
+    for (const phrase of phrases) {
+      result.push({ type: 'audio', text: phrase });
+    }
   }
 
   return result;
@@ -195,7 +233,7 @@ scriptInput.addEventListener('keydown', (e) => {
   }
 });
 
-function launchPrompter() {
+async function launchPrompter() {
   const raw = scriptInput.value;
   const filterBrackets = filterToggle.checked;
   const skipBlanks = blankToggle.checked;
@@ -219,6 +257,10 @@ function launchPrompter() {
     badge.style.display = 'inline-flex';
   }
 
+  if (micToggle.checked) {
+    await startMic();
+  }
+
   // Switch screens
   screenInput.classList.remove('active');
   screenPrompter.classList.add('active');
@@ -227,16 +269,48 @@ function launchPrompter() {
   renderLines(false);
 }
 
+// ── Mic Logic ───────────────────────────────────────
+
+async function startMic() {
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    analyser = audioContext.createAnalyser();
+    microphone = audioContext.createMediaStreamSource(micStream);
+    microphone.connect(analyser);
+    analyser.fftSize = 256;
+    audioDataArray = new Uint8Array(analyser.frequencyBinCount);
+    isMicListening = true;
+    lastSpokeTime = performance.now();
+    micStatusBadge.style.display = 'inline-flex';
+    micStatusBadge.classList.add('active');
+  } catch (e) {
+    console.error("Mic access denied or error", e);
+    micToggle.checked = false;
+  }
+}
+
+function stopMic() {
+  if (micStream) {
+    micStream.getTracks().forEach(t => t.stop());
+    micStream = null;
+  }
+  if (audioContext) {
+    audioContext.close();
+    audioContext = null;
+  }
+  isMicListening = false;
+  micStatusBadge.style.display = 'none';
+  micStatusBadge.classList.remove('active');
+}
+
 // ── Prompter Rendering ──────────────────────────────
 
-/**
- * Apply a line item (or null) to a DOM element, handling header vs audio types.
- */
 function applyLineContent(el, item) {
   el.classList.remove('is-header', 'done-state');
 
   if (!item || item.text === '') {
-    el.textContent = '';
+    el.innerHTML = '';
     return;
   }
 
@@ -247,7 +321,10 @@ function applyLineContent(el, item) {
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     el.innerHTML = `<span class="cut-label">✂ CUT</span><span class="cut-text">${safe}</span>`;
   } else {
-    el.textContent = item.text;
+    // Escape standard text, then apply phonetics HTML
+    const safe = item.text
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    el.innerHTML = applyPhonetics(safe);
   }
 }
 
@@ -306,6 +383,21 @@ function goPrev() {
 function restart() {
   currentIndex = 0;
   renderLines(true);
+  if (isAutoMode) {
+    stopAuto();
+    startAuto();
+  }
+}
+
+function triggerFlub() {
+  document.body.classList.add('flub-flash');
+  setTimeout(() => document.body.classList.remove('flub-flash'), 300);
+  
+  if (currentIndex > 0) {
+    currentIndex--;
+    renderLines(true);
+  }
+  
   if (isAutoMode) {
     stopAuto();
     startAuto();
@@ -383,6 +475,7 @@ function startAuto() {
   
   autoProgress = 0;
   autoStartTime = performance.now();
+  lastFrameTime = autoStartTime;
   
   // Calculate duration for the STARTING line
   const wpm = parseInt(speedSlider.value, 10);
@@ -390,12 +483,43 @@ function startAuto() {
   
   autoIndicator.classList.add('visible');
   autoTimerEl.classList.add('visible');
+  pacingGuide.classList.add('visible');
   
   autoRAF = requestAnimationFrame(autoLoop);
 }
 
 function autoLoop(now) {
   if (!isAutoMode) return;
+
+  const deltaTime = now - lastFrameTime;
+  lastFrameTime = now;
+
+  // Auto-pause with Mic
+  if (isMicListening && analyser) {
+    analyser.getByteFrequencyData(audioDataArray);
+    let sum = 0;
+    for (let i = 0; i < audioDataArray.length; i++) {
+      sum += audioDataArray[i];
+    }
+    let evaluateVolume = sum / audioDataArray.length;
+
+    // Detect speaking -> threshold 15 / 255
+    if (evaluateVolume > 15) {
+      lastSpokeTime = now;
+      micStatusBadge.classList.add('active');
+    } else {
+      const silenceDuration = now - lastSpokeTime;
+      if (silenceDuration > 1000 && silenceDuration < 5000) {
+        micStatusBadge.classList.remove('active');
+        // Pause WPM progress
+        autoStartTime += deltaTime; 
+      } else if (silenceDuration >= 5000) {
+        micStatusBadge.classList.remove('active');
+        // Skip current line naturally by jumping the timer
+        autoStartTime = now - autoDuration;
+      }
+    }
+  }
 
   const elapsed = now - autoStartTime;
   autoProgress = Math.min(1, elapsed / autoDuration);
@@ -404,9 +528,10 @@ function autoLoop(now) {
   const remaining = Math.max(0, (autoDuration - elapsed) / 1000);
   autoTimerEl.textContent = `[ ${remaining.toFixed(1)}S ]`;
 
-  // Update the ring animation
+  // Update the ring & pacing fill animation
   const offset = 100 - (autoProgress * 100);
   autoRingFill.style.strokeDashoffset = offset;
+  pacingFill.style.transform = `scaleX(${autoProgress})`;
 
   if (autoProgress >= 1) {
     // Time to advance!
@@ -415,6 +540,8 @@ function autoLoop(now) {
       
       // Reset for the NEXT line's duration
       autoStartTime = performance.now();
+      lastFrameTime = autoStartTime;
+      lastSpokeTime = autoStartTime; // Fresh start for next line
       const wpm = parseInt(speedSlider.value, 10);
       autoDuration = calculateDuration(lines[currentIndex], wpm);
       autoProgress = 0;
@@ -433,7 +560,9 @@ function stopAuto() {
   if (autoRAF) { cancelAnimationFrame(autoRAF); autoRAF = null; }
   autoIndicator.classList.remove('visible');
   autoTimerEl.classList.remove('visible');
+  pacingGuide.classList.remove('visible');
   autoRingFill.style.strokeDashoffset = '100';
+  pacingFill.style.transform = 'scaleX(0)';
 }
 
 function skipAutoLine() {
@@ -442,6 +571,8 @@ function skipAutoLine() {
   if (isAutoMode && currentIndex < lines.length - 1) {
     autoDuration = calculateDuration(lines[currentIndex], parseInt(speedSlider.value, 10));
     autoStartTime = performance.now();
+    lastFrameTime = autoStartTime;
+    lastSpokeTime = autoStartTime;
     autoRAF = requestAnimationFrame(autoLoop);
   }
 }
@@ -477,6 +608,7 @@ fontSlider.addEventListener('input', () => {
 
 function goBackToInput() {
   stopAuto();
+  stopMic();
   isAutoMode = false;
   updateModeUI();
   screenPrompter.classList.remove('active');
@@ -534,6 +666,11 @@ document.addEventListener('keydown', (e) => {
     case 'ArrowUp':
       e.preventDefault();
       if (!isAutoMode) goPrev();
+      break;
+
+    case 'Backspace':
+      e.preventDefault();
+      triggerFlub();
       break;
 
     case ' ':
