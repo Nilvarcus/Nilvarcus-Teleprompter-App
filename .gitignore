@@ -19,3 +19,12 @@ GEMINI.md
 Nilvarcus-Teleprompter-App-Planning.md
 launch-hidden.vbs
 run-teleprompter.bat
+
+# Vendored Vosk runtime (fetched by `npm run fetch:vosk` or `npm run package`)
+vendor/
+
+# Local scratch / model downloads
+tmp/
+
+# Build logs
+*.log

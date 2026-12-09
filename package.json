@@ -1,23 +1,42 @@
 {
   "name": "nilvarcus-teleprompter",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "author": "Nilvarcus",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "package": "electron-builder build --win --config.asar=true"
+    "test": "node --test \"tests/**/*.test.js\"",
+    "fetch:vosk": "node scripts/fetch-vosk.js",
+    "package": "node scripts/fetch-vosk.js && electron-builder build --win --config.asar=true"
   },
   "build": {
     "appId": "com.nilvarcus.teleprompter",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "vendor/vosk-win64",
+        "to": "vosk-win64"
+      }
+    ],
+    "asarUnpack": [
+      "node_modules/koffi/**",
+      "node_modules/@koromix/**"
+    ],
     "win": {
       "target": [
         "nsis",
-        "portable"
+        "zip"
       ]
     }
   },
   "devDependencies": {
     "electron": "^35.0.0",
     "electron-builder": "^24.13.3"
+  },
+  "dependencies": {
+    "koffi": "^3.4.1"
   }
 }

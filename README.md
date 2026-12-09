@@ -1,61 +1,70 @@
 # NILVARCUS // TELEPROMPTER
 
-> **CYBER-INDUSTRIAL SCRIPT OPS // VERSION 1.0.0**
+> **CYBER-INDUSTRIAL SCRIPT OPS // VERSION 1.1.0**
 
-A brutalist, high-performance teleprompter designed for content creators who demand precision, natural pacing, and a distraction-free environment.
+A brutalist, high-performance teleprompter for content creators who demand precision, natural pacing, and a distraction-free environment. Continuous script view, three scroll modes — and a Voice Sync engine that follows what you actually say, entirely offline.
 
 ---
 
 ## 🕹️ Operations Panel
 
-The Nilvarcus Teleprompter is built for speed and adaptability. 
+### 1. Three Scroll Modes
+Cycle with the mode button or `Space`:
 
-### 1. The WPM Engine (Natural Pacing)
-Standard prompters use fixed speeds. This app uses a **Professional WPM (Words Per Minute) Engine**. 
-- It reads your text and calculates a dynamic duration for every line. 
-- **Longer sentences** stay on screen longer. 
-- **Short sentences** advance faster.
-- **Minimum Floor**: No line will ever stay for less than 1.5 seconds.
-- **WPM Range**: 60 (Slow) to 300 (Fast). Default is 150.
+| Mode | Behaviour |
+|---|---|
+| **Manual** | Arrows / bound keys step line by line. The view follows. |
+| **Auto (WPM)** | The WPM engine paces word by word inside each line, with a numeric countdown and a peripheral pacing guide. |
+| **Voice Sync** | A local recogniser listens to your microphone and advances the cursor as you read. Stop talking — the scroll stops. Say the wrong thing — it holds. |
 
-### 2. View Customization
-- **Centered Focus**: The reading line is mathematically centered in the viewport, regardless of window size.
-- **Font Scaling**: Use the **VIEW // SIZE** slider to scale text from 24px to a massive 120px.
-- **Numeric Countdown**: In Auto Mode, a precise `[ X.Xs ]` countdown appears above your text so you know exactly when the switch is coming.
+### 2. Voice Sync (offline)
+Powered by [Vosk](https://alphacephei.com/vosk/) running on-device through a native FFI binding. No audio ever leaves the machine.
 
-### 3. Anchored Controls
-All controls are clustered in the **Bottom-Left Corner**, keeping your main visual path clear for reading.
+- **Word-accurate**: the cursor advances only on recognised words that match the script (exact match, or one edit for words of five characters or more).
+- **Hold, don't race**: silence and mismatched speech stop the cursor instead of drifting ahead.
+- **Skip recovery**: if you jump ahead, ~2.5s of unmatched speech plus a run of three consecutive matching words within the next 20 tokens snaps the cursor forward.
+- **Manual override always wins**: arrows, Flub and Restart work in every mode.
+- **Model**: the English small model (~40 MB) downloads automatically the first time you enter Voice mode and is verified against a SHA-256 checksum. Track the download in **Settings**, retry if it fails.
+- **Language**: English scripts only (Vosk `vosk-model-small-en-us-0.15`).
+
+### 3. Continuous Script Stage
+One scrolling document replaces the old three-line window.
+
+- Spoken words dim to 35% white; upcoming words stay full white.
+- An accent **reading highlight** marks the target word (toggle in Settings).
+- The reading point sits at ~38% of the viewport, with a smooth lerp scroll and a gradient fade top and bottom.
+- **CUT** headers render as inline banners and get a short dwell before the next line takes over.
+- **Phonetic drops**: `[Cholmondeley: Chum-lee]` fades in above the word when that word becomes the target.
+- The console strip (transport, mode, sliders) is parked below the bottom edge while you read, so nothing overlaps the script. Moving the mouse or pressing any shortcut slides it up.
+
+### 4. The WPM Engine (Auto mode)
+- Dynamic per-line duration from word count, with a 1.5s floor per line.
+- **WPM range**: 60 (slow) to 300 (fast). Default 150.
+- Adjusting the slider mid-line preserves the relative progress.
+
+### 5. View Customization
+- **Font Scaling**: **VIEW // SIZE** slider, 24px to 120px.
+- **Fullscreen**: `F`, or the top-right control.
+- Progress bar tracks the word cursor; `SYS // n/m` tracks the line position.
 
 ---
 
-## 🎙️ Prosumer Features (v2.0)
+## 🎙️ Recorder Features
 
-### 1. Acoustic Auto-Pause (Voice Noise Gate)
-Enable **Voice Auto-Pause** to let the app listen to your microphone locally.
-- **Natural Halts**: The timer automatically pauses when you stop speaking to take a breath or a sip of water.
-- **Smart Resumption**: Begins counting down again the exact moment you start speaking.
-- **Skip on 5s Silence**: If you let the prompter hang in complete silence for 5 seconds, it will automatically fast-forward to the next line.
+### Flub & Reset Hotkey
+Stumbled? Press `Backspace`. The window flashes red and the cursor snaps back one line in every mode.
 
-### 2. Flub & Reset Hotkey
-Stumbled on a line? Press `Backspace` to instantly reset. The window will flash a subtle red, and the text will "snap" backward one phrase, giving you a clean retake. When in auto mode, this completely resets the current timer.
+### Phonetic Drops
+Write `[Word: phonetic]` anywhere in the script. The hint stays invisible until that word becomes the reading target.
 
-### 3. Rhythmic Line Breaking
-The app automatically detects grammatical pauses (`,` `.` `?` `!` `—`) and forces the text to advance in natural, conversational breath-groups instead of awkwardly wrapping mid-sentence.
-
-### 4. True Blackout Focus Mask
-A specialized CSS gradient mask heavily dims previous and next lines as they move away from the center. This effectively forces your eyes to focus completely on the current reading phrase without drawing distracting borders.
-
-### 5. Subliminal Phonetic Drops
-Tired of stumbling on difficult words? Write `[Cholmondeley: Chum-lee]` inside your script. The phonetic spelling remains invisible until the line hits the exact center focus zone, where it smoothly fades in directly above the word in a minimalist font.
-
-### 6. Peripheral Pacing Guide
-In addition to the center numeric countdown, a sleek 2-pixel-thick progress line anchors to the absolute bottom of your screen. Focus exclusively on your delivery while checking your remaining time purely through peripheral vision.
+### Peripheral Pacing Guide
+In Auto mode the countdown chip `[ X.Xs ]` sits in the status bar (never over the script) and a 2-pixel progress line anchors to the bottom edge of the screen.
 
 ---
 
 ## ✂️ Script Formatting (Cyber-Industrial Mode)
 
-While the app supports plain text, it shines with the **Audio/Visual** format:
+The app supports plain text and the **Audio/Visual** format:
 
 ```markdown
 ### INTRODUCTION — [ CUT 01 ]
@@ -71,10 +80,11 @@ It will be centered and huge.
 * Cut to: B-Roll
 ```
 
-### Key Logic:
-- **`### Headers`**: These create **✂ CUT** banners in the prompter. They give you a **2.5-second breath pause** to reset your energy.
-- **`**AUDIO**` blocks**: Only lines inside these blocks are shown.
-- **`**VISUAL**` blocks**: Timestamps, camera notes, and bullet points are automatically filtered out.
+### Key Logic
+- **`### Headers`**: rendered as **✂ CUT** banners with a pause before the next line.
+- **`**AUDIO**` blocks**: only lines inside these blocks are shown.
+- **`**VISUAL**` blocks**: camera notes, timestamps and bullet points are filtered out.
+- **Plain text**: lines that are only `[brackets]` or `(parentheses)` can be filtered out.
 
 ---
 
@@ -82,20 +92,39 @@ It will be centered and huge.
 
 | Key | Action |
 |---|---|
-| **Arrows** | Next / Previous Line |
-| **Backspace** | "Flub" — Instantly jump back one phrase and flash Red |
-| **Space** | Toggle Auto-Scroll (WPM) |
-| **F** | Toggle Fullscreen |
-| **R** | Restart Script |
-| **Esc** | Return to Mission Control (Input Screen) |
+| **Arrows** | Next / Previous line |
+| **Backspace** | "Flub" — jump back one line and flash red |
+| **Space** | Cycle mode: Manual → Auto → Voice |
+| **F** | Toggle fullscreen |
+| **R** | Restart from the top |
+| **Esc** | Return to the input screen (stops the microphone) |
+
+Every bind — including mouse buttons 3/4/5 — is rebindable in **Settings**.
 
 ---
 
-## 🚀 Standalone Build
+## 🚀 Build & Run
 
-To run the app as a native executable:
-1.  Navigate to `dist/NilvarcusTeleprompter-win32-x64/`.
-2.  Launch `NilvarcusTeleprompter.exe`.
+### Development
+```bash
+npm install
+npm run fetch:vosk     # downloads the win64 Vosk runtime into vendor/ (gitignored)
+npm start
+npm test               # node --test — voice matcher unit tests
+```
+
+### Packaging
+```bash
+npm run package        # fetches the Vosk runtime if missing, builds the NSIS installer and the portable zip
+```
+
+Output lands in `dist/`:
+- `nilvarcus-teleprompter Setup 1.1.0.exe` — the installer.
+- `nilvarcus-teleprompter-1.1.0-win.zip` — portable build: extract it and run `nilvarcus-teleprompter.exe`, no install needed.
+- `dist/win-unpacked/` — the unpacked app before it is zipped.
+`libvosk.dll` and its MinGW dependencies ship under `resources/vosk-win64/`; `koffi`'s native module is unpacked outside the asar.
+
+The speech model is **not** bundled — it downloads into `%APPDATA%/nilvarcus-teleprompter/models/` on first use.
 
 ---
 

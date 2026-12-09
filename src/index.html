@@ -3,11 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Nilvarcus Teleprompter — Read your script line by line with manual and auto-scroll modes." />
+  <meta name="description" content="Nilvarcus Teleprompter — continuous script view with manual, WPM auto and offline voice-sync scrolling." />
   <title>Nilvarcus Teleprompter</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -49,13 +46,7 @@
             <span class="toggle-slider"></span>
           </div>
         </label>
-        <label class="option-label">
-          <span class="option-text">Voice Auto-Pause</span>
-          <div class="toggle-wrap">
-            <input type="checkbox" id="mic-toggle" />
-            <span class="toggle-slider"></span>
-          </div>
-        </label>
+        <span class="option-note">VOICE SYNC // LOCAL, ENGLISH, OFFLINE</span>
       </div>
 
       <div class="input-actions">
@@ -67,11 +58,15 @@
           <span class="btn-icon">⨯</span>
           Clear Text
         </button>
+        <button id="open-settings-btn" class="btn-clear">
+          <span class="btn-icon">⚙</span>
+          Settings
+        </button>
       </div>
 
       <div class="keyboard-hint">
         <span>← → Arrow keys</span>
-        <span>Space — Toggle auto</span>
+        <span>Space — Cycle mode</span>
         <span>F — Fullscreen</span>
         <span>R — Restart</span>
         <span>Esc — Back</span>
@@ -94,8 +89,10 @@
             <div class="progress-bar-fill" id="progress-fill"></div>
           </div>
           <span class="progress-text" id="progress-text">SYS // 1/1</span>
+          <span class="auto-timer" id="auto-timer"></span>
           <span class="parse-badge" id="parse-mode-badge" style="display:none"></span>
-          <span class="parse-badge" id="mic-status-badge" style="display:none">MIC</span>
+          <span class="parse-badge mode-badge" id="mode-badge">MANUAL</span>
+          <span class="parse-badge mic-badge" id="mic-status-badge" style="display:none">MIC</span>
         </div>
       <button id="fullscreen-btn" class="icon-btn" title="Fullscreen (F)">
         <svg id="fs-icon-expand" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
@@ -103,12 +100,18 @@
       </button>
     </div>
 
-    <!-- Main stage — the three-line display -->
-    <div class="stage">
-      <div id="auto-timer" class="auto-timer"></div>
-      <div class="line-prev" id="line-prev"></div>
-      <div class="line-current" id="line-current"></div>
-      <div class="line-next" id="line-next"></div>
+    <!-- Continuous script stage -->
+    <div class="stage" id="stage">
+      <div class="stage-viewport" id="stage-viewport">
+        <div class="stage-doc" id="stage-doc"></div>
+      </div>
+      <div class="stage-fade stage-fade-top"></div>
+      <div class="stage-fade stage-fade-bottom"></div>
+    </div>
+
+    <!-- Peripheral pacing guide (auto mode) -->
+    <div class="pacing-guide" id="pacing-guide">
+      <div class="pacing-fill" id="pacing-fill"></div>
     </div>
 
     <!-- Bottom controls -->
@@ -123,12 +126,15 @@
       </div>
 
       <div class="controls-center">
-        <button id="mode-btn" class="mode-toggle" title="Toggle mode (Space)">
+        <button id="mode-btn" class="mode-toggle" title="Cycle mode (Space)">
           <span id="mode-icon-manual" class="mode-icon active">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0m-2 10V5a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0v7"/><path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
           </span>
           <span id="mode-icon-auto" class="mode-icon">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          </span>
+          <span id="mode-icon-voice" class="mode-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>
           </span>
           <span id="mode-label">Manual</span>
         </button>
@@ -152,21 +158,90 @@
       </div>
     </div>
 
-    <!-- Auto mode countdown ring (optional visual) -->
-    <div class="auto-indicator" id="auto-indicator">
-      <svg class="auto-ring" viewBox="0 0 36 36">
-        <circle class="auto-ring-bg" cx="18" cy="18" r="15.9"/>
-        <circle class="auto-ring-fill" id="auto-ring-fill" cx="18" cy="18" r="15.9"/>
-      </svg>
-    </div>
-
-    <!-- Peripheral Pacing Guide -->
-    <div class="pacing-guide" id="pacing-guide">
-      <div class="pacing-fill" id="pacing-fill"></div>
-    </div>
-
   </div>
 
+  <!-- ═══════════════════════════════════════════ -->
+  <!--  SETTINGS MODAL                             -->
+  <!-- ═══════════════════════════════════════════ -->
+  <div id="settings-modal" class="modal-overlay">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title">SETTINGS // CONTROL</h2>
+        <button id="close-settings-btn" class="icon-btn" title="Close">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div class="settings-scroll">
+        <div class="settings-section-title">VOICE SYNC</div>
+        <div class="settings-list">
+          <div class="setting-item">
+            <span class="setting-label">Microphone</span>
+            <select id="mic-device-select" class="setting-select">
+              <option value="">System default</option>
+            </select>
+          </div>
+          <div class="setting-item">
+            <span class="setting-label">Reading highlight</span>
+            <div class="toggle-wrap">
+              <input type="checkbox" id="reading-highlight-toggle" checked />
+              <span class="toggle-slider"></span>
+            </div>
+          </div>
+          <div class="setting-item setting-item-stack">
+            <div class="setting-row">
+              <span class="setting-label">Speech model</span>
+              <span id="model-status" class="model-status">CHECKING…</span>
+            </div>
+            <div class="model-progress-track"><div class="model-progress-fill" id="model-progress-fill"></div></div>
+            <button id="model-download-btn" class="keybind-btn model-btn" style="display:none">Download model</button>
+          </div>
+        </div>
+
+        <div class="settings-section-title">KEYBINDS</div>
+        <div class="settings-list">
+          <div class="setting-item">
+            <span class="setting-label">Next Line</span>
+            <button class="keybind-btn" data-action="next">Click to bind</button>
+          </div>
+          <div class="setting-item">
+            <span class="setting-label">Previous Line</span>
+            <button class="keybind-btn" data-action="prev">Click to bind</button>
+          </div>
+          <div class="setting-item">
+            <span class="setting-label">Cycle Mode</span>
+            <button class="keybind-btn" data-action="toggleMode">Click to bind</button>
+          </div>
+          <div class="setting-item">
+            <span class="setting-label">Restart (Flub)</span>
+            <button class="keybind-btn" data-action="flub">Click to bind</button>
+          </div>
+          <div class="setting-item">
+            <span class="setting-label">Restart to Top</span>
+            <button class="keybind-btn" data-action="restart">Click to bind</button>
+          </div>
+          <div class="setting-item">
+            <span class="setting-label">Fullscreen</span>
+            <button class="keybind-btn" data-action="fullscreen">Click to bind</button>
+          </div>
+          <div class="setting-item">
+            <span class="setting-label">Back / Exit</span>
+            <button class="keybind-btn" data-action="back">Click to bind</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="reset-keybinds-btn" class="btn-clear">Reset Defaults</button>
+        <button id="save-settings-btn" class="btn-start">Save & Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Transient notification -->
+  <div id="toast" class="toast"></div>
+
+  <script src="voice-match.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

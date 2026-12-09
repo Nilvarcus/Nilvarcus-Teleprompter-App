@@ -1,5 +1,14 @@
-const { app, BrowserWindow, Menu, shell } = require('electron');
+/* ═══════════════════════════════════════════════
+   NILVARCUS TELEPROMPTER — MAIN PROCESS
+   Window shell + local voice service wiring.
+   ═══════════════════════════════════════════════ */
+
+'use strict';
+
+const { app, BrowserWindow, Menu, session, shell } = require('electron');
 const path = require('path');
+
+const { registerVoiceIpc, shutdownVoice } = require('./voice-main');
 
 // ── Window factory ──────────────────────────────────
 function createWindow() {
@@ -17,11 +26,10 @@ function createWindow() {
     autoHideMenuBar: true,
 
     webPreferences: {
-      // Renderer is pure HTML/CSS/JS — no Node access needed
+      preload:          path.join(__dirname, 'preload.js'),
       nodeIntegration:  false,
       contextIsolation: true,
-      // Allow loading Google Fonts from the internet
-      webSecurity: true,
+      webSecurity:      true,
     },
   });
 
@@ -36,16 +44,37 @@ function createWindow() {
     shell.openExternal(url);
     return { action: 'deny' };
   });
+
+  return win;
 }
 
 // ── App lifecycle ───────────────────────────────────
+
 app.whenReady().then(() => {
+  // The microphone is ours to grant: media is allowed for the app page only.
+  const defaultSession = session.defaultSession;
+  if (defaultSession) {
+    defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
+      callback(permission === 'media' && webContents.getURL().startsWith('file://'));
+    });
+    defaultSession.setPermissionCheckHandler((webContents, permission) => {
+      if (permission !== 'media') return false;
+      const url = webContents && typeof webContents.getURL === 'function' ? webContents.getURL() : '';
+      return url.startsWith('file://');
+    });
+  }
+
+  registerVoiceIpc();
   createWindow();
 
   // macOS: re-create window when dock icon is clicked and no windows are open
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+});
+
+app.on('before-quit', () => {
+  shutdownVoice();
 });
 
 // Quit when all windows are closed (standard on Windows/Linux)
